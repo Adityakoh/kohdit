@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Studio Mastering Musik - Rendering Cepat</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js CDN for Audio Processing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Font: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a1a2e; /* Warna gelap untuk nuansa studio */
+            color: #e4e4e7;
+        }
+        /* Styling untuk Slider Kontrol (Umum) */
+        .control-slider::-webkit-slider-thumb, .timeline-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #6366f1; /* Warna indigo/biru muda */
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(99, 102, 241, 0.5);
+        }
+        .control-slider::-moz-range-thumb, .timeline-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #6366f1;
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(99, 102, 241, 0.5);
+        }
+        .control-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: #3f3f46; /* Warna abu-abu gelap */
+            border-radius: 3px;
+            outline: none;
+            transition: opacity .2s;
+        }
+
+        /* Styling KHUSUS untuk Timeline Slider */
+        .timeline-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 12px; /* Lebih tebal agar mudah diklik/drag */
+            background: #3f3f46;
+            border-radius: 6px;
+            outline: none;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+        .timeline-slider::-webkit-slider-thumb {
+            width: 16px;
+            height: 24px; /* Lebih tinggi untuk pegangan visual */
+            border-radius: 4px; /* Persegi panjang tipis */
+            background: #a5b4fc; /* Warna yang menonjol */
+            box-shadow: 0 0 8px rgba(165, 180, 252, 0.7);
+        }
+        .timeline-slider::-moz-range-thumb {
+            width: 16px;
+            height: 24px;
+            border-radius: 4px;
+            background: #a5b4fc;
+            box-shadow: 0 0 8px rgba(165, 180, 252, 0.7);
+        }
+        /* Styling untuk pesan status */
+        .status-message {
+            transition: opacity 0.3s;
+        }
+
+        /* Memastikan footer tidak terpisah dari konten */
+        .main-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            padding: 2rem; /* Sesuai dengan body padding */
+        }
+        .main-container {
+            flex-grow: 1;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    
+    <div class="main-content-wrapper">
+        <div class="main-container">
+            <div class="max-w-4xl w-full bg-[#20203d] p-6 md:p-10 rounded-2xl shadow-2xl border border-[#3e3e52]">
+                <header class="text-center mb-10">
+                    <h1 class="text-3xl md:text-4xl font-extrabold text-[#94a3b8] mb-2">
+                        Simulasi Studio Mastering Audio (Rendering Cepat)
+                    </h1>
+                    <p class="text-sm text-gray-400">
+                        Menggunakan Offline Rendering untuk unduhan instan.
+                    </p>
+                </header>
+                
+                <!-- Upload Control -->
+                <div class="mb-8 p-6 bg-[#32325c] rounded-xl border border-[#4a4a6e] shadow-lg">
+                    <h2 class="text-xl font-bold text-[#a5b4fc] mb-4">1. Unggah File Musik Anda</h2>
+                    <input type="file" id="audio-file-input" accept="audio/*" class="hidden">
+                    <button id="upload-button" 
+                        class="w-full py-3 px-6 rounded-lg font-semibold text-white bg-indigo-700 hover:bg-indigo-800 transition duration-200">
+                        Pilih File Audio (MP3, WAV, dll.)
+                    </button>
+                    <p id="upload-status" class="mt-3 text-sm text-gray-400 text-center">
+                        Belum ada file yang dimuat.
+                    </p>
+                </div>
+
+                <!-- Transport Control -->
+                <div class="mb-10 flex flex-col items-center">
+                    <h2 class="text-xl font-bold text-[#a5b4fc] mb-4">2. Kontrol Audio</h2>
+
+                    <!-- Time Controls Wrapper -->
+                    <div class="bg-[#2c2c4d] p-4 rounded-xl mb-4 w-full max-w-sm border border-[#3e3e52]">
+                        <h3 class="text-lg font-semibold text-white mb-3 text-center">Batasan Waktu Putar (MM:SS)</h3>
+                        
+                        <!-- Time Inputs -->
+                        <div class="flex justify-around space-x-4 mb-4">
+                            <!-- Start Time -->
+                            <div class="flex flex-col items-center">
+                                <label for="start-time" class="text-sm font-medium mb-1 text-gray-300">Mulai:</label>
+                                <input type="text" id="start-time" value="00:00" class="w-24 text-center bg-[#3f3f46] border border-indigo-500 rounded-lg p-2 text-base font-mono text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="00:00">
+                            </div>
+                            <!-- End Time -->
+                            <div class="flex flex-col items-center">
+                                <label for="end-time" class="text-sm font-medium mb-1 text-gray-300">Akhir:</label>
+                                <input type="text" id="end-time" value="00:00" disabled class="w-24 text-center bg-[#3f3f46] border border-indigo-500 rounded-lg p-2 text-base font-mono text-white disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="00:00">
+                            </div>
+                        </div>
+
+                        <button id="apply-time-button" disabled class="w-full py-2 bg-pink-600 hover:bg-pink-700 text-white rounded-lg text-sm font-semibold transition duration-200 disabled:opacity-50 shadow-md">
+                            Terapkan Batasan Waktu
+                        </button>
+                        <p id="duration-display" class="mt-3 text-xs text-gray-400 text-center">Durasi Total: -</p>
+                    </div>
+
+                    <!-- Timeline Slider / Progress Bar -->
+                    <div class="w-full max-w-md mb-6">
+                        <div class="flex justify-between text-sm text-gray-400">
+                            <span id="current-time-display" class="font-mono">00:00</span>
+                            <span id="end-time-display" class="font-mono">00:00</span>
+                        </div>
+                        <input type="range" id="timeline-slider" class="timeline-slider" min="0" max="100" value="0" step="0.01" disabled>
+                    </div>
+                    
+                    <div class="flex space-x-4"> <!-- Wrapper untuk tombol play, reset, dan download -->
+                        <button id="play-button" disabled
+                            class="w-48 py-3 px-6 rounded-full font-semibold text-lg text-white bg-[#6366f1] hover:bg-[#4f46e5] transition duration-200 shadow-lg shadow-[#6366f1]/30 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg id="play-icon" class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.26a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <svg id="stop-icon" class="w-6 h-6 mr-2 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0zM10 9h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4a1 1 0 011-1z"></path></svg>
+                            <span id="button-text">Mulai Putar Audio</span>
+                        </button>
+                        
+                        <button id="download-button" disabled
+                            class="w-48 py-3 px-6 rounded-full font-semibold text-lg text-white bg-green-600 hover:bg-green-700 transition duration-200 shadow-lg shadow-green-600/30 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+                            <svg id="download-icon" class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            <svg id="spinner-icon" class="w-6 h-6 mr-2 hidden animate-spin" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+                            <span id="download-button-text">Unduh Master</span>
+                        </button>
+                        
+                        <button id="reset-button" 
+                            class="w-36 py-3 px-4 rounded-full font-semibold text-sm text-gray-300 bg-gray-600 hover:bg-gray-700 transition duration-200 shadow-lg flex items-center justify-center">
+                            <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 18m15.356-2A8.001 8.001 0 0110.582 4m-.58 0V14"></path></svg>
+                            Reset Pabrik
+                        </button>
+                    </div>
+                    
+                    <!-- Status Message Box -->
+                    <div id="status-message-box" class="mt-4 p-3 rounded-lg text-sm hidden status-message w-full max-w-xl text-center">
+                        <p id="status-message-text"></p>
+                    </div>
+                </div>
+
+                <!-- Mastering Chain Controls -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+                    <!-- Panel 1: Equalizer (EQ) -->
+                    <div class="p-6 bg-[#2c2c4d] rounded-xl shadow-inner border border-[#3e3e52]">
+                        <h3 class="text-xl font-semibold mb-6 text-[#a5b4fc]">3. Pemerataan (EQ)</h3>
+                        <div class="space-y-6">
+                            <!-- Low Gain -->
+                            <div class="control-group">
+                                <label for="low-gain" class="block text-sm font-medium mb-1 flex justify-between">
+                                    <span>Low Gain (Hz): </span>
+                                    <span id="low-gain-value" class="text-indigo-400 font-mono">0.0 dB</span>
+                                </label>
+                                <input type="range" id="low-gain" class="control-slider" min="-12" max="12" value="0" step="0.5">
+                            </div>
+                            <!-- Mid Gain -->
+                            <div class="control-group">
+                                <label for="mid-gain" class="block text-sm font-medium mb-1 flex justify-between">
+                                    <span>Mid Gain (kHz): </span>
+                                    <span id="mid-gain-value" class="text-indigo-400 font-mono">0.0 dB</span>
+                                </label>
+                                <input type="range" id="mid-gain" class="control-slider" min="-12" max="12" value="0" step="0.5">
+                            </div>
+                            <!-- High Gain -->
+                            <div class="control-group">
+                                <label for="high-gain" class="block text-sm font-medium mb-1 flex justify-between">
+                                    <span>High Gain (kHz): </span>
+                                    <span id="high-gain-value" class="text-indigo-400 font-mono">0.0 dB</span>
+                                </label>
+                                <input type="range" id="high-gain" class="control-slider" min="-12" max="12" value="0" step="0.5">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 2: Kompresi (Limiter) -->
+                    <div class="p-6 bg-[#2c2c4d] rounded-xl shadow-inner border border-[#3e3e52]">
+                        <h3 class="text-xl font-semibold mb-6 text-[#a5b4fc]">4. Batas (Limiter)</h3>
+                        <p class="text-sm text-gray-400 mb-6">Mencegah kliping dan mengontrol *loudness* puncak akhir.</p>
+                        <div class="space-y-6">
+                            <!-- Threshold -->
+                            <div class="control-group">
+                                <label for="limiter-threshold" class="block text-sm font-medium mb-1 flex justify-between">
+                                    <span>Threshold: </span>
+                                    <span id="limiter-threshold-value" class="text-indigo-400 font-mono">-1.0 dB</span>
+                                </label>
+                                <input type="range" id="limiter-threshold" class="control-slider" min="-10" max="0" value="-1" step="0.1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel 3: Stereo Widener -->
+                    <div class="p-6 bg-[#2c2c4d] rounded-xl shadow-inner border border-[#3e3e52]">
+                        <h3 class="text-xl font-semibold mb-6 text-[#a5b4fc]">5. Pelebar Stereo</h3>
+                        <p class="text-sm text-gray-400 mb-6">Meningkatkan atau mengurangi citra stereo.</p>
+                        <div class="space-y-6">
+                            <!-- Width -->
+                            <div class="control-group">
+                                <label for="widener-width" class="block text-sm font-medium mb-1 flex justify-between">
+                                    <span>Lebar Stereo: </span>
+                                    <span id="widener-width-value" class="text-indigo-400 font-mono">0.50</span>
+                                </label>
+                                <input type="range" id="widener-width" class="control-slider" min="0" max="1" value="0.5" step="0.05">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer dengan Copyright -->
+        <footer class="text-center mt-8 pb-4 text-gray-500 text-xs">
+            ©2025 Aditya Koh. Semua hak dilindungi undang-undang.
+        </footer>
+    </div>
+
+
+    <script type="module">
+        // INI ADALAH FILE HTML LENGKAP UNTUK VS CODE
+
+        // --- Tone.js Global Variables ---
+        let player; // Node untuk memutar file audio yang diunggah
+        let isPlaying = false;
+        let isRendering = false; // STATUS BARU: Apakah rendering offline sedang berlangsung
+        let fileLoaded = false;
+        let totalDurationSeconds = 0; // Durasi total file audio
+        let transportLoop = null; // Untuk pembaruan timeline
+        
+        // Waktu Putar Aktif (dalam detik)
+        let currentStartTime = 0;
+        let currentDuration = 0; // Ini akan dihitung sebagai endTime - startTime
+        let isScrubbing = false; // Status apakah pengguna sedang menyeret timeline
+
+        // Efek Mastering
+        let eq3; // Equalizer 3-band
+        let limiter; // Limiter (Kompresi akhir)
+        let widener; // Stereo Widener
+
+        // Elemen UI
+        const playButton = document.getElementById('play-button');
+        const downloadButton = document.getElementById('download-button');
+        const downloadButtonText = document.getElementById('download-button-text');
+        const downloadIcon = document.getElementById('download-icon');
+        const spinnerIcon = document.getElementById('spinner-icon');
+        const messageBox = document.getElementById('status-message-box');
+        const messageText = document.getElementById('status-message-text');
+
+        window.onload = async () => {
+            // Kita tidak memerlukan kode Firebase di lingkungan VS Code
+            // Cukup jalankan setup audio dan event listener
+            setupAudioContext();
+            setupEventListeners();
+        };
+        
+        // ===============================================
+        // UTILITY: BUFFER KE WAV (PENTING UNTUK UNDUH)
+        // ===============================================
+        
+        /**
+         * Mengkonversi AudioBuffer ke Blob file WAV.
+         * @param {AudioBuffer} audioBuffer - Buffer audio yang akan dikonversi.
+         * @returns {Blob} Blob WAV.
+         */
+        function bufferToWav(audioBuffer) {
+            const numOfChan = audioBuffer.numberOfChannels;
+            const length = audioBuffer.length * numOfChan * 2 + 44;
+            const buffer = new ArrayBuffer(length);
+            const view = new DataView(buffer);
+            const channels = [];
+            let i;
+            let sample;
+            let offset = 0;
+            let pos = 0;
+
+            // Membangun data saluran
+            for (i = 0; i < numOfChan; i++) {
+                channels.push(audioBuffer.getChannelData(i));
+            }
+
+            // Fungsi untuk menulis string (misalnya 'RIFF') ke DataView
+            function writeString(s) {
+                for (i = 0; i < s.length; i++) {
+                    view.setUint8(pos++, s.charCodeAt(i));
+                }
+            }
+
+            // Fungsi untuk menulis 16-bit integer
+            function writeUint16(i) {
+                view.setUint16(pos, i, true);
+                pos += 2;
+            }
+
+            // Fungsi untuk menulis 32-bit integer
+            function writeUint32(i) {
+                view.setUint32(pos, i, true);
+                pos += 4;
+            }
+
+            // RIFF Chunk (penanda WAV)
+            writeString('RIFF');
+            writeUint32(length - 8); // Ukuran total file
+            writeString('WAVE');
+
+            // Format Chunk
+            writeString('fmt ');
+            writeUint32(16);          // Ukuran sub-chunk format (16 untuk PCM)
+            writeUint16(1);           // Audio format (1 = PCM)
+            writeUint16(numOfChan);   // Jumlah Saluran (1=Mono, 2=Stereo)
+            writeUint32(audioBuffer.sampleRate); // Sample Rate
+            writeUint32(audioBuffer.sampleRate * 2 * numOfChan); // Byte Rate
+            writeUint16(numOfChan * 2); // Block Align
+            writeUint16(16);          // Bits per sample
+
+            // Data Chunk
+            writeString('data');
+            writeUint32(length - pos - 4); // Ukuran data (tanpa header 'data' dan ukuran data)
+
+            // Menulis sampel audio
+            while (pos < length) {
+                sample = 0;
+                for (i = 0; i < numOfChan; i++) {
+                    sample = channels[i][offset];
+                    
+                    // Klipping: memastikan sampel berada dalam batas [-1, 1]
+                    sample = Math.max(-1, Math.min(1, sample)); 
+                    
+                    // Mengubah float menjadi signed 16-bit integer
+                    sample = (sample < 0) ? sample * 32768 : sample * 32767;
+                    
+                    view.setInt16(pos, sample, true); 
+                    pos += 2;
+                }
+                offset++;
+            }
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        // ===============================================
+        // FUNGSI UTAMA APLIKASI
+        // ===============================================
+
+        /** Mengubah string MM:SS menjadi total detik. */
+        function parseTime(timeString) {
+            if (!timeString || typeof timeString !== 'string') return 0;
+            const parts = timeString.split(':').map(p => parseInt(p.trim(), 10));
+            if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+                const totalSeconds = parts[0] * 60 + parts[1];
+                return Math.max(0, totalSeconds); 
+            }
+            return 0;
+        }
+
+        /** Mengubah total detik menjadi string MM:SS. */
+        function formatTime(totalSeconds) {
+            if (isNaN(totalSeconds) || totalSeconds < 0) return '00:00';
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = Math.floor(totalSeconds % 60);
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        }
+        
+        /** Memformat input waktu. */
+        function formatTimeInput(inputElement) {
+            let digits = inputElement.value.replace(/[^0-9]/g, '');
+            if (digits.length > 4) {
+                digits = digits.substring(0, 4);
+            }
+            
+            let formattedValue = '00:00'; 
+            let minutes = '00';
+            let seconds = '00';
+
+            if (digits.length > 0) {
+                const paddedDigits = digits.padStart(4, '0').substring(0, 4);
+                minutes = paddedDigits.substring(0, 2);
+                seconds = paddedDigits.substring(2, 4);
+                
+                if (parseInt(seconds, 10) > 59) {
+                    seconds = '59'; 
+                    inputElement.classList.add('border-red-500', 'ring-red-500'); 
+                    setTimeout(() => {
+                        inputElement.classList.remove('border-red-500', 'ring-red-500');
+                    }, 500);
+                }
+
+                formattedValue = minutes + ':' + seconds;
+            }
+            inputElement.value = formattedValue;
+        }
+        
+        /** Menampilkan pesan status di UI. */
+        function displayMessage(message, type = 'info') {
+            messageBox.classList.remove('hidden', 'bg-blue-900', 'text-blue-200', 'bg-green-900', 'text-green-200', 'bg-red-900', 'text-red-200', 'bg-yellow-900', 'text-yellow-200');
+            messageText.textContent = message;
+
+            if (type === 'info') {
+                messageBox.classList.add('bg-blue-900', 'text-blue-200');
+            } else if (type === 'success') {
+                messageBox.classList.add('bg-green-900', 'text-green-200');
+            } else if (type === 'error') {
+                messageBox.classList.add('bg-red-900', 'text-red-200');
+            } else if (type === 'rendering') {
+                messageBox.classList.add('bg-yellow-900', 'text-yellow-200'); 
+            }
+        }
+        
+        /** Menyembunyikan pesan status. */
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+
+        function setupAudioContext() {
+            // 1. Inisialisasi Efek (Node DSP)
+            eq3 = new Tone.EQ3({
+                low: 0,
+                mid: 0,
+                high: 0,
+                lowFrequency: 300, 
+                highFrequency: 3000 
+            });
+
+            limiter = new Tone.Limiter(-1); 
+            widener = new Tone.StereoWidener(0.5).connect(limiter);
+
+            // 2. Hubungkan Rantai Mastering ke Speaker (Destination)
+            eq3.connect(widener);
+            limiter.toDestination(); // Output ke speaker untuk pemutaran real-time
+
+            // 3. Sumber Audio (Player untuk file yang diunggah)
+            player = new Tone.Player({
+                url: null,
+                loop: false, 
+                onload: () => {
+                    totalDurationSeconds = player.buffer.duration;
+                    currentStartTime = 0;
+                    currentDuration = totalDurationSeconds;
+
+                    const endTimeInput = document.getElementById('end-time');
+                    endTimeInput.value = formatTime(totalDurationSeconds);
+                    endTimeInput.disabled = false;
+
+                    document.getElementById('end-time-display').textContent = formatTime(totalDurationSeconds);
+                    document.getElementById('duration-display').textContent = `Durasi Total: ${formatTime(totalDurationSeconds)}`;
+                    document.getElementById('apply-time-button').disabled = false;
+                    document.getElementById('timeline-slider').disabled = false;
+                    
+                    document.getElementById('timeline-slider').value = 0;
+                    document.getElementById('current-time-display').textContent = '00:00';
+                    Tone.Transport.seconds = 0;
+
+                    console.log(`File dimuat. Durasi: ${totalDurationSeconds.toFixed(2)} detik.`);
+                }
+            }).connect(eq3); // Hubungkan player ke EQ
+
+            // 4. Set volume dan event stop
+            Tone.Destination.volume.value = -12;
+
+            player.onstop = () => {
+                const currentTimeSec = Tone.Transport.seconds;
+                // Periksa apakah berhenti karena mencapai akhir buffer
+                if (currentTimeSec >= currentStartTime + currentDuration - 0.01) {
+                    if (isPlaying) {
+                        // Jika hanya diputar, hentikan UI pemutaran
+                        togglePlayback(true); 
+                    }
+                } 
+            };
+            
+            console.log("Tone.js setup complete. Mastering chain initialized.");
+        }
+
+        /** Menangani upload file dan memuatnya ke Tone.Player */
+        async function handleFileUpload(file) {
+            const uploadStatus = document.getElementById('upload-status');
+            
+            if (!file.type.startsWith('audio/')) {
+                uploadStatus.textContent = 'Jenis file tidak valid. Harap unggah file audio.';
+                uploadStatus.className = 'mt-3 text-sm text-red-400 text-center';
+                fileLoaded = false;
+                playButton.disabled = true;
+                downloadButton.disabled = true;
+                document.getElementById('apply-time-button').disabled = true;
+                return;
+            }
+
+            if (isPlaying) await togglePlayback(true);
+
+            try {
+                uploadStatus.textContent = 'Memuat audio... (Mohon tunggu)';
+                uploadStatus.className = 'mt-3 text-sm text-yellow-400 text-center';
+                playButton.disabled = true;
+                downloadButton.disabled = true;
+                document.getElementById('apply-time-button').disabled = true;
+                
+                await player.load(URL.createObjectURL(file));
+
+                fileLoaded = true;
+                uploadStatus.textContent = `File dimuat: ${file.name}`;
+                uploadStatus.className = 'mt-3 text-sm text-green-400 text-center';
+                playButton.disabled = false;
+                downloadButton.disabled = false;
+            } catch (e) {
+                console.error("Gagal memuat file audio:", e);
+                uploadStatus.textContent = 'Gagal memuat file audio. Coba file lain.';
+                uploadStatus.className = 'mt-3 text-sm text-red-400 text-center';
+                fileLoaded = false;
+                playButton.disabled = true;
+                downloadButton.disabled = true;
+                document.getElementById('apply-time-button').disabled = true;
+            }
+        }
+
+        // --- Kontrol Waktu dan Timeline ---
+
+        function updateTimeline() {
+            if (isScrubbing || !isPlaying) return;
+
+            const currentTimeSec = Tone.Transport.seconds;
+            const timelineSlider = document.getElementById('timeline-slider');
+
+            const timeInSegment = currentTimeSec - currentStartTime;
+            let progressPercentage = 0;
+            if (currentDuration > 0) {
+                 progressPercentage = (timeInSegment / currentDuration) * 100;
+            }
+
+            progressPercentage = Math.min(100, Math.max(0, progressPercentage));
+
+            timelineSlider.value = progressPercentage;
+            document.getElementById('current-time-display').textContent = formatTime(currentTimeSec);
+
+            if (currentTimeSec >= currentStartTime + currentDuration - 0.01) {
+                Tone.Transport.stop();
+                if (transportLoop) {
+                    Tone.Transport.clear(transportLoop);
+                    transportLoop = null;
+                }
+                player.onstop(); 
+            }
+        }
+
+        function applyTimeSettings() {
+            if (!fileLoaded || isRendering) return;
+            
+            const startInput = document.getElementById('start-time').value;
+            const endInput = document.getElementById('end-time').value;
+
+            const startTimeSec = parseTime(startInput);
+            const endTimeSec = parseTime(endInput);
+
+            if (endTimeSec > totalDurationSeconds || endTimeSec <= startTimeSec) {
+                const isInvalid = endTimeSec > totalDurationSeconds || endTimeSec <= startTimeSec;
+                const msg = isInvalid ? `ERROR! Waktu Akhir ${endTimeSec > totalDurationSeconds ? 'Melebihi Total' : 'Tidak Valid'}.` : `Durasi Total: ${formatTime(totalDurationSeconds)}`;
+                document.getElementById('duration-display').textContent = msg;
+                document.getElementById('duration-display').classList.toggle('text-red-400', isInvalid);
+                
+                setTimeout(() => {
+                    document.getElementById('duration-display').textContent = 
+                        `Durasi Total: ${formatTime(totalDurationSeconds)} | Segmen Aktif: ${formatTime(currentDuration)}`;
+                    document.getElementById('duration-display').classList.remove('text-red-400');
+                }, 3000);
+                if (isInvalid) return;
+            }
+
+            currentStartTime = startTimeSec;
+            currentDuration = endTimeSec - startTimeSec;
+
+            document.getElementById('duration-display').textContent = 
+                `Durasi Total: ${formatTime(totalDurationSeconds)} | Segmen Aktif: ${formatTime(currentDuration)}`;
+            document.getElementById('duration-display').classList.remove('text-red-400');
+            document.getElementById('end-time-display').textContent = formatTime(currentStartTime + currentDuration);
+            
+            console.log(`Batasan Waktu Diterapkan: Mulai di ${currentStartTime}s, Durasi ${currentDuration}s.`);
+            
+            if (isPlaying) {
+                player.stop();
+                Tone.Transport.seconds = currentStartTime;
+                player.start(Tone.now(), Tone.Transport.seconds, currentDuration);
+            } else {
+                Tone.Transport.seconds = currentStartTime;
+            }
+
+            document.getElementById('timeline-slider').value = 0;
+            document.getElementById('current-time-display').textContent = formatTime(currentStartTime);
+        }
+
+        // --- Kontrol Transport ---
+
+        async function togglePlayback(forceStop = false) {
+            if (!fileLoaded || isRendering) {
+                console.warn("Tidak ada file audio dimuat atau sedang merender.");
+                return;
+            }
+            
+            if (Tone.context.state !== 'running') {
+                await Tone.start();
+            }
+
+            const playIcon = document.getElementById('play-icon');
+            const stopIcon = document.getElementById('stop-icon');
+            const buttonText = document.getElementById('button-text');
+            const timelineSlider = document.getElementById('timeline-slider');
+
+            if (isPlaying || forceStop) {
+                // Hentikan
+                player.stop();
+                Tone.Transport.stop();
+                
+                if (transportLoop) {
+                    Tone.Transport.clear(transportLoop);
+                    transportLoop = null;
+                }
+                
+                // Reset posisi ke waktu mulai segmen
+                Tone.Transport.seconds = currentStartTime;
+                timelineSlider.value = 0;
+                document.getElementById('current-time-display').textContent = formatTime(currentStartTime);
+                
+                // Update UI
+                playButton.classList.remove('bg-red-600', 'hover:bg-red-700');
+                playButton.classList.add('bg-[#6366f1]', 'hover:bg-[#4f46e5]');
+                playIcon.classList.remove('hidden');
+                stopIcon.classList.add('hidden');
+                buttonText.textContent = 'Mulai Putar Audio';
+                
+                isPlaying = false;
+                downloadButton.disabled = isRendering; 
+                hideMessage();
+            } else {
+                // Mulai Putar
+                const startTime = Tone.Transport.seconds;
+                const remainingDuration = (currentStartTime + currentDuration) - startTime; 
+
+                if (remainingDuration <= 0) {
+                    Tone.Transport.seconds = currentStartTime;
+                    player.start(Tone.now(), currentStartTime, currentDuration);
+                } else {
+                    player.start(Tone.now(), startTime, remainingDuration);
+                }
+                
+                Tone.Transport.start();
+
+                transportLoop = Tone.Transport.scheduleRepeat(updateTimeline, "0.1");
+
+                // Update UI
+                playButton.classList.remove('bg-[#6366f1]', 'hover:bg-[#4f46e5]');
+                playButton.classList.add('bg-red-600', 'hover:bg-red-700');
+                playIcon.classList.add('hidden');
+                stopIcon.classList.remove('hidden');
+                buttonText.textContent = 'Hentikan Audio';
+                
+                isPlaying = true;
+                downloadButton.disabled = true;
+            }
+        }
+
+        // --- Kontrol Rendering Offline (BARU) ---
+        
+        async function renderMasteredAudio() {
+            if (!fileLoaded || isPlaying || isRendering) {
+                if (!fileLoaded) displayMessage("Harap unggah file audio terlebih dahulu.", 'error');
+                if (isPlaying) displayMessage("Harap hentikan pemutaran sebelum merender.", 'error');
+                if (isRendering) displayMessage("Rendering sudah berlangsung. Harap tunggu.", 'error');
+                return; 
+            }
+
+            // 1. Set Status Rendering
+            isRendering = true;
+            hideMessage();
+            
+            // Nonaktifkan tombol dan tampilkan spinner
+            downloadButtonText.textContent = 'Merender...';
+            downloadButton.classList.add('bg-red-700');
+            downloadIcon.classList.add('hidden');
+            spinnerIcon.classList.remove('hidden');
+            downloadButton.disabled = true;
+            playButton.disabled = true;
+            document.getElementById('apply-time-button').disabled = true;
+            
+            displayMessage(`Memulai rendering offline untuk ${formatTime(currentDuration)} detik...`, 'rendering');
+            
+            try {
+                // 2. Gunakan Tone.Offline untuk merender seluruh graph
+                const renderedBuffer = await Tone.Offline(() => {
+                    // Dalam konteks Offline, kita perlu membuat instance baru dari Player
+                    // dan menyambungkannya ke rantai efek yang sama dengan nilai yang sama.
+                    
+                    // Clone node efek dan atur nilainya (karena objek Tone.js tidak dapat digunakan kembali)
+                    const offlineEq3 = new Tone.EQ3({
+                        low: eq3.low.value,
+                        mid: eq3.mid.value,
+                        high: eq3.high.value,
+                        lowFrequency: eq3.lowFrequency.value,
+                        highFrequency: eq3.highFrequency.value
+                    });
+                    const offlineLimiter = new Tone.Limiter(limiter.threshold.value);
+                    const offlineWidener = new Tone.StereoWidener(widener.width.value).connect(offlineLimiter);
+                    
+                    offlineEq3.connect(offlineWidener);
+                    
+                    // Player baru menggunakan buffer dari player utama
+                    const offlinePlayer = new Tone.Player(player.buffer).connect(offlineEq3);
+
+                    // Hubungkan output limiter ke Destination Offline
+                    offlineLimiter.toDestination();
+                    
+                    // Mulai pemutaran pada waktu mulai segmen dan durasi aktif
+                    offlinePlayer.start(0, currentStartTime, currentDuration);
+
+                    // Atur volume Destination Offline (tidak terlalu penting karena kita hanya peduli dengan output akhir)
+                    // Tone.Destination.volume.value = -12; // Ini tidak diperlukan di Tone.Offline
+
+                }, currentDuration); // Render untuk durasi segmen aktif
+
+                // 3. Konversi Buffer ke WAV
+                const audioBlob = bufferToWav(renderedBuffer);
+                
+                // 4. Unduh Blob
+                const audioUrl = URL.createObjectURL(audioBlob);
+                const anchor = document.createElement('a');
+                anchor.href = audioUrl;
+                
+                const now = new Date();
+                const dateString = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+                anchor.download = `master_render_${dateString}.wav`; 
+                
+                document.body.appendChild(anchor);
+                anchor.click(); // Unduh dipicu di sini
+                document.body.removeChild(anchor);
+                
+                // 5. Perbarui Status Sukses
+                displayMessage('Rendering selesai dan file WAV Anda telah diunduh!', 'success');
+                
+            } catch (error) {
+                console.error("Gagal melakukan rendering offline:", error);
+                displayMessage(`Gagal merender audio: ${error.message}`, 'error');
+            } finally {
+                // 6. Reset Status dan UI
+                isRendering = false;
+                downloadButtonText.textContent = 'Unduh Master';
+                downloadButton.classList.remove('bg-red-700');
+                downloadIcon.classList.remove('hidden');
+                spinnerIcon.classList.add('hidden');
+                downloadButton.disabled = !fileLoaded;
+                playButton.disabled = !fileLoaded;
+                document.getElementById('apply-time-button').disabled = !fileLoaded;
+            }
+        }
+
+
+        // --- Fungsi Update Parameter ---
+        function updateLowGain(e) {
+            const value = parseFloat(e.target.value);
+            eq3.low.value = value;
+            document.getElementById('low-gain-value').textContent = `${value.toFixed(1)} dB`;
+        }
+        function updateMidGain(e) {
+            const value = parseFloat(e.target.value);
+            eq3.mid.value = value;
+            document.getElementById('mid-gain-value').textContent = `${value.toFixed(1)} dB`;
+        }
+        function updateHighGain(e) {
+            const value = parseFloat(e.target.value);
+            eq3.high.value = value;
+            document.getElementById('high-gain-value').textContent = `${value.toFixed(1)} dB`;
+        }
+        function updateLimiterThreshold(e) {
+            const value = parseFloat(e.target.value);
+            limiter.threshold.value = value;
+            document.getElementById('limiter-threshold-value').textContent = `${value.toFixed(1)} dB`;
+        }
+        function updateWidenerWidth(e) {
+            const value = parseFloat(e.target.value);
+            widener.width.value = value;
+            document.getElementById('widener-width-value').textContent = `${value.toFixed(2)}`;
+        }
+
+        // --- Fungsi Reset Kontrol ---
+        function resetControls() {
+            if (isRendering) {
+                displayMessage("Tidak dapat mereset saat rendering sedang berlangsung.", 'error');
+                return;
+            }
+            if (isPlaying) {
+                togglePlayback(true);
+            } 
+
+            const defaults = {
+                'low-gain': { value: 0, target: eq3.low, unit: ' dB', precision: 1 },
+                'mid-gain': { value: 0, target: eq3.mid, unit: ' dB', precision: 1 },
+                'high-gain': { value: 0, target: eq3.high, unit: ' dB', precision: 1 },
+                'limiter-threshold': { value: -1, target: limiter.threshold, unit: ' dB', precision: 1 },
+                'widener-width': { value: 0.5, target: widener.width, unit: '', precision: 2 }
+            };
+
+            for (const id in defaults) {
+                const control = defaults[id];
+                const slider = document.getElementById(id);
+                const valueSpan = document.getElementById(`${id}-value`);
+
+                control.target.value = control.value;
+                slider.value = control.value;
+                const formattedValue = control.value.toFixed(control.precision);
+                valueSpan.textContent = `${formattedValue}${control.unit}`;
+            }
+
+            // Reset Transport dan Waktu Putar ke durasi total
+            currentStartTime = 0;
+            currentDuration = totalDurationSeconds;
+            Tone.Transport.seconds = 0; 
+            
+            document.getElementById('start-time').value = '00:00';
+            document.getElementById('end-time').value = formatTime(totalDurationSeconds);
+            document.getElementById('duration-display').textContent = `Durasi Total: ${formatTime(totalDurationSeconds)}`;
+            document.getElementById('duration-display').classList.remove('text-red-400');
+            document.getElementById('current-time-display').textContent = '00:00';
+            document.getElementById('end-time-display').textContent = formatTime(totalDurationSeconds);
+            document.getElementById('timeline-slider').value = 0;
+
+            downloadButton.disabled = !fileLoaded;
+            hideMessage();
+
+            console.log("Semua kontrol efek dan waktu telah direset ke nilai pabrik.");
+        }
+
+
+        // --- Event Listeners ---
+        function setupEventListeners() {
+            const fileInput = document.getElementById('audio-file-input');
+            const timelineSlider = document.getElementById('timeline-slider');
+            
+            document.getElementById('upload-button').addEventListener('click', () => fileInput.click());
+            
+            fileInput.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    handleFileUpload(e.target.files[0]);
+                }
+            });
+
+            document.getElementById('play-button').addEventListener('click', () => togglePlayback(false));
+            document.getElementById('reset-button').addEventListener('click', resetControls);
+            document.getElementById('apply-time-button').addEventListener('click', applyTimeSettings);
+            document.getElementById('download-button').addEventListener('click', renderMasteredAudio); // Panggil fungsi rendering
+
+            // Time Input Precision
+            document.getElementById('start-time').addEventListener('input', (e) => formatTimeInput(e.target));
+            document.getElementById('end-time').addEventListener('input', (e) => formatTimeInput(e.target));
+
+            // Timeline Scrubbing - MOUSE
+            timelineSlider.addEventListener('mousedown', () => isScrubbing = true);
+            timelineSlider.addEventListener('mouseup', () => {
+                isScrubbing = false;
+                handleScrub(timelineSlider);
+            });
+            timelineSlider.addEventListener('input', () => {
+                const percentage = parseFloat(timelineSlider.value) / 100;
+                const newTimeInSegment = percentage * currentDuration;
+                const newAbsoluteTime = currentStartTime + newTimeInSegment;
+                document.getElementById('current-time-display').textContent = formatTime(newAbsoluteTime);
+            });
+
+            // Timeline Scrubbing - TOUCH
+            timelineSlider.addEventListener('touchstart', () => isScrubbing = true);
+            timelineSlider.addEventListener('touchend', () => {
+                isScrubbing = false;
+                handleScrub(timelineSlider);
+            });
+            timelineSlider.addEventListener('touchmove', (e) => {
+                if (isScrubbing) {
+                     const rect = timelineSlider.getBoundingClientRect();
+                    const x = e.touches[0].clientX - rect.left;
+                    const normalizedValue = Math.max(0, Math.min(1, x / rect.width));
+                    
+                    timelineSlider.value = normalizedValue * 100;
+
+                    const percentage = normalizedValue;
+                    const newTimeInSegment = percentage * currentDuration;
+                    const newAbsoluteTime = currentStartTime + newTimeInSegment;
+                    document.getElementById('current-time-display').textContent = formatTime(newAbsoluteTime);
+                }
+            });
+
+
+            // EQ Listeners
+            document.getElementById('low-gain').addEventListener('input', updateLowGain);
+            document.getElementById('mid-gain').addEventListener('input', updateMidGain);
+            document.getElementById('high-gain').addEventListener('input', updateHighGain);
+            
+            // Limiter Listener
+            document.getElementById('limiter-threshold').addEventListener('input', updateLimiterThreshold);
+            
+            // Widener Listener
+            document.getElementById('widener-width').addEventListener('input', updateWidenerWidth);
+        }
+
+        /**
+         * Mengatur posisi pemutaran saat pengguna menyeret slider (scrubbing).
+         */
+        function handleScrub(slider) {
+            if (!fileLoaded || isRendering) return;
+
+            const percentage = parseFloat(slider.value) / 100;
+            const newTimeInSegment = percentage * currentDuration;
+            const newAbsoluteTime = currentStartTime + newTimeInSegment;
+
+            const validatedTime = Math.min(
+                Math.max(newAbsoluteTime, currentStartTime), 
+                currentStartTime + currentDuration - 0.01
+            );
+            
+            document.getElementById('current-time-display').textContent = formatTime(validatedTime);
+            
+            Tone.Transport.seconds = validatedTime;
+
+            if (isPlaying) {
+                player.stop(); 
+                
+                const remainingDuration = (currentStartTime + currentDuration) - validatedTime; 
+
+                player.start(Tone.now(), validatedTime, remainingDuration);
+            }
+        }
+    </script>
+</body>
+</html>
